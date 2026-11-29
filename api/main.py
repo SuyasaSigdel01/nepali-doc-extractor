@@ -30,9 +30,16 @@ from speak import speak                                    # noqa: E402
 
 app = FastAPI(title="Nepali Document Extractor")
 
-# Wide open for local development. Narrow to the app's real origin
-# before this is ever deployed publicly.
+# Browsers only: lets the Flutter web dev build (which runs on a random
+# localhost port) call the API, and stops other websites from doing so.
+# The Android app and curl don't use CORS at all, so this is not access
+# control. web/index.html is served by this API itself, so it needs nothing.
 app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
     CORSMiddleware,
     allow_origins=["*"],
     allow_methods=["*"],
