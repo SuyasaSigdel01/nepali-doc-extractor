@@ -40,11 +40,7 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+
 
 # API replies get their own folder, separate from experiment outputs in
 # data/audio, so the cleanup below can never delete research files.
