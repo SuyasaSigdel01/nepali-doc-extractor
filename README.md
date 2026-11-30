@@ -95,12 +95,35 @@ bind wider with `--host 0.0.0.0` and visit `http://<your-ip>:8000`.
 Audio generation calls Google TTS, so that step needs internet. Everything
 else runs locally.
 
+### Flutter app
+
+The app in `app/` reads the API address at build time, so the same code
+runs in Chrome on the laptop and on an Android phone.
+
+```bash
+cd app
+flutter run -d chrome          # talks to http://127.0.0.1:8000
+flutter run -d <device-id> --dart-define=API_BASE=http://<laptop-ip>:8000
+```
+
+For the phone build:
+
+- Start the API with `--host 0.0.0.0`, and allow Python through Windows
+  Firewall on **private** networks only. Anyone on the same Wi-Fi can reach
+  it, so only do this on a network you trust.
+- Plain `http` is allowed in debug builds only
+  (`android/app/src/debug/AndroidManifest.xml`). Release builds need `https`.
+- The Android build needs **JDK 17**. Recent Android Studio ships Java 25,
+  which Gradle 8.14 can't run:
+  `flutter config --jdk-dir="<path to jdk-17>"`
+
 ### API
 
 | Endpoint | Purpose |
 |---|---|
 | `GET /` | Mobile web client |
 | `POST /extract` | Image in; fields, explanations and audio URLs out |
+| `POST /ask` | Question + extracted fields in; short answer and audio URL out |
 | `GET /audio/{name}` | Generated mp3 |
 | `GET /health` | Liveness check |
 
