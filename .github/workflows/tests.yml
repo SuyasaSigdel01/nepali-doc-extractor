@@ -1,0 +1,25 @@
+name: tests
+
+on: [push, pull_request]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      # The tests never run OCR, so skip easyocr: it pulls in PyTorch,
+      # which is about 2 GB on Linux and would make every run slow.
+      - name: Install dependencies
+        run: |
+          grep -v '^easyocr' requirements.txt > requirements-ci.txt
+          sed 's/requirements.txt/requirements-ci.txt/' requirements-dev.txt > requirements-dev-ci.txt
+          pip install -r requirements-dev-ci.txt
+
+      - name: Run tests
+        run: pytest -q
