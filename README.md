@@ -1,5 +1,10 @@
 # Nepali Document Extractor
 
+
+# Nepali Document Extractor
+
+[![tests](https://github.com/SuyasaSigdel01/nepali-doc-extractor/actions/workflows/tests.yml/badge.svg)](https://github.com/SuyasaSigdel01/nepali-doc-extractor/actions/workflows/tests.yml)
+
 Photograph a Nepali utility bill and hear what it says — in Nepali or English.
 
 Most bills and official notices in Nepal are printed in English, or in a mix of
