@@ -1,8 +1,5 @@
 # Nepali Document Extractor
 
-
-# Nepali Document Extractor
-
 [![tests](https://github.com/SuyasaSigdel01/nepali-doc-extractor/actions/workflows/tests.yml/badge.svg)](https://github.com/SuyasaSigdel01/nepali-doc-extractor/actions/workflows/tests.yml)
 
 Photograph a Nepali utility bill and hear what it says — in Nepali or English.
@@ -14,15 +11,20 @@ bill aloud and says what each number means.
 
 ## What it does
 
-1. You photograph a bill from a phone.
+1. You photograph a bill with the Android app (or upload one in the browser).
 2. OCR reads the text and reconstructs reading order from bounding boxes.
 3. Fields are matched against known label variants and normalised.
 4. A plain-language explanation is generated in both Nepali and English.
 5. Both versions are spoken aloud as audio.
+6. You can then ask a follow-up question about the bill — in Devanagari
+   (`बाँकी कति छ?`), Romanized Nepali (`kati tirnu parcha?`) or English — and
+   get a short spoken answer.
 
 No LLM in the extraction path. That was deliberate: field extraction here is
 deterministic and auditable, and a model that hallucinates a plausible-looking
 amount on someone's water bill is worse than one that says it couldn't read it.
+Question answering follows the same rule: it matches keywords against the
+extracted fields and says so plainly when it can't answer.
 
 ## Results
 
@@ -65,7 +67,7 @@ The residual errors are character-level OCR damage, not matching logic:
 |---|---|---|
 | `previous_unit` | `444.0` | `488.0` |
 | `current_unit` | `448.0` | `488.0` |
-| `reader_name` | — | `MONA SHRESTHA` (OCR: `SHIRESTHA`) |
+| `reader_name` | — | the meter reader's name (OCR inserted a stray `I`) |
 | `reading_date_bs` | — | `2083-02-10` (OCR: `20U3`) |
 
 Devanagari numerals on thermal receipts are where this breaks down: `४८८`
@@ -79,33 +81,37 @@ vision model for thermal receipts.
 - **Printed documents only.** Handwriting is flagged for manual review rather
   than guessed at.
 - **Khanepani water bills** are the only template with a field schema so far.
-  Other document types return `422 No recognisable fields found` rather than
-  inventing output.
+  Institutional notices get a short spoken summary (issuer, date, subject).
+  Other document types return `422` rather than inventing output.
 - **No fraud detection, no medical documents.** Both were considered and
   dropped as unsafe to automate.
 
 ## Running it
 
-```bash
+### API
+
+Tested with Python 3.11 and 3.13.
+
+```powershell
 python -m venv .venv
-.venv\Scripts\Activate.ps1        # Windows
+.venv\Scripts\activate
 pip install -r requirements.txt
 
-python -m uvicorn api.main:app --reload
+uvicorn api.main:app --reload
 ```
 
-Open `http://127.0.0.1:8000`. To use it from a phone on the same network,
-bind wider with `--host 0.0.0.0` and visit `http://<your-ip>:8000`.
+Open `http://127.0.0.1:8000` for a lightweight browser client. The first
+upload is slow because EasyOCR downloads its Nepali and English models.
 
 Audio generation calls Google TTS, so that step needs internet. Everything
 else runs locally.
 
 ### Flutter app
 
-The app in `app/` reads the API address at build time, so the same code
-runs in Chrome on the laptop and on an Android phone.
+The app in `app/` reads the API address at build time, so the same code runs
+in Chrome on the laptop and on an Android phone.
 
-```bash
+```powershell
 cd app
 flutter run -d chrome          # talks to http://127.0.0.1:8000
 flutter run -d <device-id> --dart-define=API_BASE=http://<laptop-ip>:8000
@@ -113,30 +119,75 @@ flutter run -d <device-id> --dart-define=API_BASE=http://<laptop-ip>:8000
 
 For the phone build:
 
+- The Android project needs **Flutter 3.50 or newer** (it uses Gradle 9.5).
+- In Android Studio's SDK Manager → SDK Tools, install **Android SDK
+  Command-line Tools** and the **NDK version the build asks for**; the
+  automatic NDK download can fail.
+- Samsung phones on Windows need the
+  [Samsung Android USB Driver](https://developer.samsung.com/android-usb-driver)
+  before `flutter devices` can see them.
 - Start the API with `--host 0.0.0.0`, and allow Python through Windows
   Firewall on **private** networks only. Anyone on the same Wi-Fi can reach
   it, so only do this on a network you trust.
 - Plain `http` is allowed in debug builds only
   (`android/app/src/debug/AndroidManifest.xml`). Release builds need `https`.
-- The Android build needs **JDK 17**. Recent Android Studio ships Java 25,
-  which Gradle 8.14 can't run:
-  `flutter config --jdk-dir="<path to jdk-17>"`
 
-### API
+### Endpoints
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /` | Mobile web client |
+| `GET /` | Browser client |
 | `POST /extract` | Image in; fields, explanations and audio URLs out |
 | `POST /ask` | Question + extracted fields in; short answer and audio URL out |
 | `GET /audio/{name}` | Generated mp3 |
 | `GET /health` | Liveness check |
 
+## Security and privacy
+
+Bills carry names, addresses and account numbers, so the API is built to keep
+as little as possible and to fail closed:
+
+- **Uploads** are capped at 8 MB, limited to image types, verified with Pillow,
+  and guarded against decompression bombs.
+- **Nothing is kept.** The uploaded image and its OCR text are deleted after
+  each request. Generated audio is deleted after an hour and named with random
+  UUIDs, so it can't be guessed.
+- **`/ask` validates its input** (question length, number of fields, language)
+  and refuses to speak answers over 300 characters, so it can't be used as a
+  free text-to-speech service.
+- **`/audio` only serves files from its own folder**, including against
+  `..\` paths on Windows and symlinks.
+- **CORS is limited to localhost origins.** This is a browser rule, not access
+  control.
+- **OCR and speech run in worker threads**, so one slow upload doesn't block
+  other requests.
+
+Not yet done: there is no authentication or rate limiting. Run it on a
+trusted network only.
+
+## Tests
+
+```powershell
+pip install -r requirements-dev.txt
+pytest -q
+```
+
+The tests cover question answering (including a regression test for a bug
+where `kati` swallowed `baki` questions), `/ask` validation, the spoken-answer
+limit, `/audio` path safety and CORS. Speech is stubbed, so they run offline in
+under a second.
+
+GitHub Actions runs them on every push. CI skips `easyocr` (it pulls in about
+2 GB of PyTorch) because the tests never run OCR, which keeps a run to about
+15 seconds.
+
 ## Layout
 
 ```
 api/main.py            FastAPI service
-web/index.html         Mobile client — camera capture, bilingual playback
+app/                   Flutter client (Android and web)
+  lib/main.dart        Capture, results, playback, question box
+web/index.html         Lightweight browser client served at /
 labels/                Bilingual display labels per document type
 experiments/
   ocr.py               Shared OCR entry point, model loaded once
@@ -144,12 +195,16 @@ experiments/
   reorder.py           Reading-order reconstruction from bounding boxes
   preprocess.py        Greyscale / upscale / CLAHE experiment
   extract.py           Label matching and field extraction
+  extract_notice.py    Issuer, date and subject from notices
   normalize.py         Digits, amounts, BS dates, OCR confusions
-  explain.py           Plain-language bilingual explanations
+  explain.py           Bilingual explanations and question answering
   speak.py             Text to speech
   score.py             Per-field comparison against ground truth
   evaluate.py          Scoring across every labeled document
   show_lines.py        Debugging aid — what the extractor actually sees
+  NOTES.md             Lab notebook: what was tried and what it showed
+tests/                 pytest suite
+.github/workflows/     CI
 ```
 
 Sample documents and ground truth are not committed: they contain a real
@@ -157,6 +212,8 @@ customer's name, address and phone number.
 
 ## Next
 
+- Ask questions by voice from the app's microphone
 - Label more of the seventeen collected documents so the eval set means something
 - Vision-model path for thermal receipts
-- Field schemas for electricity bills and institutional notices
+- Field schemas for electricity bills and more notice types
+- Authentication, rate limiting and an `https` backend before any public release
