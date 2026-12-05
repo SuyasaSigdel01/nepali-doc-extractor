@@ -1,0 +1,50 @@
+import pytest
+from fastapi.testclient import TestClient
+
+import api.main as main
+
+client = TestClient(main.app)
+
+BILL = {"payable_amount": 1103.2, "due_amount": 543.2}
+
+
+@pytest.fixture(autouse=True)
+def fake_speech(tmp_path, monkeypatch):
+    """Keep tests offline and out of data/: no gTTS call, audio goes to a temp dir."""
+    calls = []
+
+    def fake_speak(lines, dest, lang="ne"):
+        calls.append((lines, lang))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(b"fake mp3")
+        return dest
+
+    monkeypatch.setattr(main, "speak", fake_speak)
+    monkeypatch.setattr(main, "AUDIO_DIR", tmp_path)
+    return calls
+
+
+def test_ask_answers_and_speaks(fake_speech):
+    res = client.post("/ask", json={"question": "baki kati?", "fields": BILL})
+    assert res.status_code == 200
+    assert res.json()["answer"] == "बाँकी रकम: रु ५४३"
+    assert res.json()["audio"].startswith("/audio/")
+    assert fake_speech == [(["बाँकी रकम: रु ५४३"], "ne")]
+
+
+@pytest.mark.parametrize("body", [
+    {"question": "", "fields": BILL},                      # empty question
+    {"question": "x" * 201, "fields": BILL},               # too long
+    {"question": "kati?", "fields": BILL, "lang": "xyz"},  # unknown language
+])
+def test_ask_rejects_bad_input(body, fake_speech):
+    res = client.post("/ask", json=body)
+    assert res.status_code == 422
+    assert fake_speech == []          # rejected before reaching gTTS
+
+
+def test_ask_refuses_to_speak_huge_answers(fake_speech):
+    fields = {"name": "A" * 5000}
+    res = client.post("/ask", json={"question": "naam?", "fields": fields})
+    assert res.status_code == 422
+    assert fake_speech == []
