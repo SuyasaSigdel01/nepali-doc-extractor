@@ -48,3 +48,41 @@ def test_ask_refuses_to_speak_huge_answers(fake_speech):
     res = client.post("/ask", json={"question": "naam?", "fields": fields})
     assert res.status_code == 422
     assert fake_speech == []
+
+
+def test_audio_serves_generated_file(tmp_path):
+    (tmp_path / "abc_ne.mp3").write_bytes(b"fake mp3")
+    assert client.get("/audio/abc_ne.mp3").content == b"fake mp3"
+    assert client.get("/audio/missing.mp3").status_code == 404
+
+
+def test_audio_refuses_files_outside_its_folder(tmp_path, monkeypatch):
+    audio = tmp_path / "audio"
+    audio.mkdir()
+    (tmp_path / "secret.txt").write_text("private")
+    monkeypatch.setattr(main, "AUDIO_DIR", audio)
+
+    # On Windows "\" is a path separator, so "..\secret.txt" climbs out.
+    assert client.get("/audio/..%5Csecret.txt").status_code == 404
+
+    # A symlink inside the folder that points outside must not be followed.
+    try:
+        (audio / "link.mp3").symlink_to(tmp_path / "secret.txt")
+    except OSError:
+        pytest.skip("creating symlinks needs extra permissions on this OS")
+    assert client.get("/audio/link.mp3").status_code == 404
+
+
+@pytest.mark.parametrize("origin, allowed", [
+    ("http://localhost:61442", True),       # Flutter web dev server
+    ("http://127.0.0.1:8000", True),
+    ("http://evil.example.com", False),
+    ("http://localhost.evil.com", False),   # looks local, isn't
+])
+def test_cors_only_allows_local_origins(origin, allowed):
+    res = client.options("/ask", headers={
+        "Origin": origin,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type",
+    })
+    assert (res.headers.get("access-control-allow-origin") == origin) is allowed
