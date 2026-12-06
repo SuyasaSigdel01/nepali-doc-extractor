@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 // Set at build time, e.g.
 //   flutter run --dart-define=API_BASE=http://192.168.1.5:8000
@@ -98,6 +99,9 @@ class _HomePageState extends State<HomePage> {
   final _questionController = TextEditingController();
   String? _answer;
   bool _askBusy = false;
+  
+  final _speech = SpeechToText();
+  bool _listening = false;
 
   @override
   void initState() {
@@ -110,6 +114,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _questionController.dispose();
+    _speech.cancel();
     _player.dispose();
     super.dispose();
   }
