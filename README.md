@@ -16,9 +16,9 @@ bill aloud and says what each number means.
 3. Fields are matched against known label variants and normalised.
 4. A plain-language explanation is generated in both Nepali and English.
 5. Both versions are spoken aloud as audio.
-6. You can then ask a follow-up question about the bill — in Devanagari
-   (`बाँकी कति छ?`), Romanized Nepali (`kati tirnu parcha?`) or English — and
-   get a short spoken answer.
+6. You can then ask a follow-up question about the bill, by typing or by
+   tapping the microphone, in Devanagari (`बाँकी कति छ?`), Romanized Nepali
+   (`kati tirnu parcha?`) or English, and get a short spoken answer.
 
 No LLM in the extraction path. That was deliberate: field extraction here is
 deterministic and auditable, and a model that hallucinates a plausible-looking
@@ -161,6 +161,10 @@ as little as possible and to fail closed:
   control.
 - **OCR and speech run in worker threads**, so one slow upload doesn't block
   other requests.
+- **Spoken questions never reach this server.** The phone's own speech
+  recognizer (Google's, on most Android phones) turns them into text, and only
+  that text is sent to `/ask`. How well Nepali is recognised depends on the
+  languages installed on the phone.
 
 Not yet done: there is no authentication or rate limiting. Run it on a
 trusted network only.
@@ -186,7 +190,7 @@ GitHub Actions runs them on every push. CI skips `easyocr` (it pulls in about
 ```
 api/main.py            FastAPI service
 app/                   Flutter client (Android and web)
-  lib/main.dart        Capture, results, playback, question box
+  lib/main.dart        Capture, results, playback, typed and spoken questions
 web/index.html         Lightweight browser client served at /
 labels/                Bilingual display labels per document type
 experiments/
@@ -212,7 +216,6 @@ customer's name, address and phone number.
 
 ## Next
 
-- Ask questions by voice from the app's microphone
 - Label more of the seventeen collected documents so the eval set means something
 - Vision-model path for thermal receipts
 - Field schemas for electricity bills and more notice types
