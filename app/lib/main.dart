@@ -263,6 +263,7 @@ class _HomePageState extends State<HomePage> {
       },
     );
   }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -520,6 +521,12 @@ class _HomePageState extends State<HomePage> {
                         ),
                         onSubmitted: (_) => _askQuestion(),
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                                        IconButton.filledTonal(
+                      onPressed: _askBusy ? null : _toggleListening,
+                      icon: Icon(_listening ? Icons.stop : Icons.mic),
+                      tooltip: _lang == 'ne' ? 'बोलेर सोध्नुहोस्' : 'Ask by voice',
                     ),
                     const SizedBox(width: 8),
                     _askBusy
