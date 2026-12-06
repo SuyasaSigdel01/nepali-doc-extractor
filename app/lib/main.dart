@@ -207,6 +207,62 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  /// The recognizer's locale for 'ne' or 'en' (e.g. "ne_NP"), or null if the
+  /// phone doesn't have that language, in which case the system default is used.
+  Future<String?> _localeFor(String lang) async {
+    final locales = await _speech.locales();
+    for (final l in locales) {
+      if (l.localeId.toLowerCase().startsWith(lang)) return l.localeId;
+    }
+    return null;
+  }
+
+  Future<void> _toggleListening() async {
+    if (_listening) {
+      await _speech.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+
+    final ready = await _speech.initialize(
+      onStatus: (status) {
+        if (status == 'done' || status == 'notListening') {
+          if (mounted) setState(() => _listening = false);
+        }
+      },
+      onError: (_) {
+        if (mounted) setState(() => _listening = false);
+      },
+    );
+    if (!ready) {
+      setState(() => _answer = _lang == 'ne'
+          ? 'माइक प्रयोग गर्न सकिएन। अनुमति दिनुभएको छ?'
+          : 'Could not use the microphone. Is permission granted?');
+      return;
+    }
+
+    await _player.stop();
+    final localeId = await _localeFor(_lang);
+    setState(() {
+      _listening = true;
+      _answer = null;
+    });
+
+    await _speech.listen(
+      listenOptions: SpeechListenOptions(
+        localeId: localeId,
+        pauseFor: const Duration(seconds: 3),
+      ),
+      onResult: (result) {
+        if (!mounted) return;
+        _questionController.text = result.recognizedWords;
+        if (result.finalResult) {
+          setState(() => _listening = false);
+          _askQuestion();
+        }
+      },
+    );
+  }
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
