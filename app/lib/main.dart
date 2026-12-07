@@ -16,9 +16,9 @@ const apiBase = String.fromEnvironment(
 const _nepDigits = '०१२३४५६७८९';
 
 String toNepaliDigits(String s) => s.split('').map((c) {
-      final i = '0123456789'.indexOf(c);
-      return i == -1 ? c : _nepDigits[i];
-    }).join();
+  final i = '0123456789'.indexOf(c);
+  return i == -1 ? c : _nepDigits[i];
+}).join();
 
 String formatAmount(num value, String lang) {
   final digits = value.round().toString();
@@ -48,16 +48,15 @@ class ExtractResult {
   });
 
   factory ExtractResult.fromJson(Map<String, dynamic> j) => ExtractResult(
-        fields: Map<String, dynamic>.from(j['fields'] as Map),
-        explanations: (j['explanations'] as Map).map(
-          (k, v) => MapEntry(
-            k as String,
-            (v as List).map((e) => e.toString()).toList(),
-          ),
-        ),
-        audio: (j['audio'] as Map)
-            .map((k, v) => MapEntry(k as String, v.toString())),
-      );
+    fields: Map<String, dynamic>.from(j['fields'] as Map),
+    explanations: (j['explanations'] as Map).map(
+      (k, v) =>
+          MapEntry(k as String, (v as List).map((e) => e.toString()).toList()),
+    ),
+    audio: (j['audio'] as Map).map(
+      (k, v) => MapEntry(k as String, v.toString()),
+    ),
+  );
 }
 
 void main() => runApp(const App());
@@ -67,17 +66,17 @@ class App extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Bill Reader',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF0F6E56),
-            brightness: Brightness.light,
-          ),
-        ),
-        home: const HomePage(),
-      );
+    title: 'Bill Reader',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF0F6E56),
+        brightness: Brightness.light,
+      ),
+    ),
+    home: const HomePage(),
+  );
 }
 
 class HomePage extends StatefulWidget {
@@ -99,7 +98,7 @@ class _HomePageState extends State<HomePage> {
   final _questionController = TextEditingController();
   String? _answer;
   bool _askBusy = false;
-  
+
   final _speech = SpeechToText();
   bool _listening = false;
 
@@ -137,29 +136,34 @@ class _HomePageState extends State<HomePage> {
     try {
       final bytes = await picked.readAsBytes();
       final req = http.MultipartRequest('POST', Uri.parse('$apiBase/extract'))
-        ..files.add(http.MultipartFile.fromBytes(
-          'file',
-          bytes,
-          filename: picked.name,
-        ));
+        ..files.add(
+          http.MultipartFile.fromBytes('file', bytes, filename: picked.name),
+        );
 
       final res = await http.Response.fromStream(await req.send());
       final body = utf8.decode(res.bodyBytes);
 
       if (res.statusCode == 200) {
-        setState(() => _result =
-            ExtractResult.fromJson(jsonDecode(body) as Map<String, dynamic>));
+        setState(
+          () => _result = ExtractResult.fromJson(
+            jsonDecode(body) as Map<String, dynamic>,
+          ),
+        );
       } else if (res.statusCode == 422) {
-        setState(() => _error = _lang == 'ne'
-            ? 'यो कागजात चिन्न सकिएन। अहिले खानेपानीको बिल मात्र पढ्न मिल्छ।'
-            : "Couldn't read this document. Only water bills are supported so far.");
+        setState(
+          () => _error = _lang == 'ne'
+              ? 'यो कागजात चिन्न सकिएन। अहिले खानेपानीको बिल मात्र पढ्न मिल्छ।'
+              : "Couldn't read this document. Only water bills are supported so far.",
+        );
       } else {
         setState(() => _error = 'Server error ${res.statusCode}');
       }
     } catch (e) {
-      setState(() => _error = _lang == 'ne'
-          ? 'जडान हुन सकेन। सर्भर चलिरहेको छ कि जाँच्नुहोस्।'
-          : 'Could not connect. Check the server is running.');
+      setState(
+        () => _error = _lang == 'ne'
+            ? 'जडान हुन सकेन। सर्भर चलिरहेको छ कि जाँच्नुहोस्।'
+            : 'Could not connect. Check the server is running.',
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -199,9 +203,9 @@ class _HomePageState extends State<HomePage> {
         await _player.play(UrlSource('$apiBase${data['audio']}'));
       }
     } catch (e) {
-      setState(() => _answer = _lang == 'ne'
-          ? 'जडान हुन सकेन।'
-          : 'Could not connect.');
+      setState(
+        () => _answer = _lang == 'ne' ? 'जडान हुन सकेन।' : 'Could not connect.',
+      );
     } finally {
       if (mounted) setState(() => _askBusy = false);
     }
@@ -235,9 +239,11 @@ class _HomePageState extends State<HomePage> {
       },
     );
     if (!ready) {
-      setState(() => _answer = _lang == 'ne'
-          ? 'माइक प्रयोग गर्न सकिएन। अनुमति दिनुभएको छ?'
-          : 'Could not use the microphone. Is permission granted?');
+      setState(
+        () => _answer = _lang == 'ne'
+            ? 'माइक प्रयोग गर्न सकिएन। अनुमति दिनुभएको छ?'
+            : 'Could not use the microphone. Is permission granted?',
+      );
       return;
     }
 
@@ -283,7 +289,9 @@ class _HomePageState extends State<HomePage> {
                 foregroundColor: scheme.onPrimary,
                 selectedBackgroundColor: scheme.onPrimary,
                 selectedForegroundColor: scheme.primary,
-                side: BorderSide(color: scheme.onPrimary.withValues(alpha: 0.5)),
+                side: BorderSide(
+                  color: scheme.onPrimary.withValues(alpha: 0.5),
+                ),
                 visualDensity: VisualDensity.compact,
               ),
               segments: const [
@@ -304,8 +312,8 @@ class _HomePageState extends State<HomePage> {
         child: _busy
             ? _buildBusy(scheme)
             : _result != null
-                ? _buildResult(scheme)
-                : _buildEmpty(scheme),
+            ? _buildResult(scheme)
+            : _buildEmpty(scheme),
       ),
       floatingActionButton: _busy
           ? null
@@ -324,73 +332,73 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildBusy(ColorScheme scheme) => Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircularProgressIndicator(color: scheme.primary),
-            const SizedBox(height: 24),
-            Text(
-              _lang == 'ne' ? 'बिल पढ्दै...' : 'Reading the bill...',
-              style: const TextStyle(fontSize: 18),
-            ),
-          ],
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        CircularProgressIndicator(color: scheme.primary),
+        const SizedBox(height: 24),
+        Text(
+          _lang == 'ne' ? 'बिल पढ्दै...' : 'Reading the bill...',
+          style: const TextStyle(fontSize: 18),
         ),
-      );
+      ],
+    ),
+  );
 
   Widget _buildEmpty(ColorScheme scheme) => Center(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.receipt_long_outlined,
-                size: 96,
-                color: scheme.primary.withValues(alpha: 0.35),
-              ),
-              const SizedBox(height: 28),
-              Text(
-                _lang == 'ne'
-                    ? 'आफ्नो बिलको फोटो खिच्नुहोस्'
-                    : 'Take a photo of your bill',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                _lang == 'ne'
-                    ? 'कति तिर्नुपर्ने हो भनेर बोलेर सुनाउँछ।'
-                    : 'It will read out how much you owe.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16, color: scheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: 32),
-              OutlinedButton.icon(
-                onPressed: () => _pickAndUpload(ImageSource.gallery),
-                icon: const Icon(Icons.image_outlined),
-                label: Text(
-                  _lang == 'ne' ? 'ग्यालरीबाट छान्नुहोस्' : 'Choose from gallery',
-                ),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 28),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: scheme.errorContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: scheme.onErrorContainer),
-                  ),
-                ),
-              ],
-            ],
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.receipt_long_outlined,
+            size: 96,
+            color: scheme.primary.withValues(alpha: 0.35),
           ),
-        ),
-      );
+          const SizedBox(height: 28),
+          Text(
+            _lang == 'ne'
+                ? 'आफ्नो बिलको फोटो खिच्नुहोस्'
+                : 'Take a photo of your bill',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            _lang == 'ne'
+                ? 'कति तिर्नुपर्ने हो भनेर बोलेर सुनाउँछ।'
+                : 'It will read out how much you owe.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 16, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 32),
+          OutlinedButton.icon(
+            onPressed: () => _pickAndUpload(ImageSource.gallery),
+            icon: const Icon(Icons.image_outlined),
+            label: Text(
+              _lang == 'ne' ? 'ग्यालरीबाट छान्नुहोस्' : 'Choose from gallery',
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 28),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: scheme.errorContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.onErrorContainer),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
 
   Widget _buildResult(ColorScheme scheme) {
     final r = _result!;
@@ -410,7 +418,8 @@ class _HomePageState extends State<HomePage> {
           _hero(
             scheme,
             label: _lang == 'ne' ? 'तिर्नुपर्ने रकम' : 'Total payable',
-            value: '${_lang == 'ne' ? 'रु ' : 'Rs '}'
+            value:
+                '${_lang == 'ne' ? 'रु ' : 'Rs '}'
                 '${formatAmount(payable, _lang)}',
             valueSize: 46,
           )
@@ -443,7 +452,9 @@ class _HomePageState extends State<HomePage> {
         Card(
           elevation: 0,
           color: scheme.surfaceContainerHighest,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: Padding(
             padding: const EdgeInsets.all(18),
             child: Column(
@@ -465,14 +476,19 @@ class _HomePageState extends State<HomePage> {
         Card(
           elevation: 0,
           color: scheme.surfaceContainerHigh,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
               shape: const Border(),
               title: Text(
                 _lang == 'ne' ? 'सबै विवरण' : 'All details',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
               children: [
                 for (final e in detail.entries)
@@ -483,8 +499,8 @@ class _HomePageState extends State<HomePage> {
                       e.value == null
                           ? '—'
                           : e.value is num
-                              ? formatAmount(e.value as num, _lang)
-                              : e.value.toString(),
+                          ? formatAmount(e.value as num, _lang)
+                          : e.value.toString(),
                       style: const TextStyle(fontWeight: FontWeight.w500),
                     ),
                   ),
@@ -496,7 +512,9 @@ class _HomePageState extends State<HomePage> {
         Card(
           elevation: 0,
           color: scheme.surfaceContainerHighest,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -504,7 +522,10 @@ class _HomePageState extends State<HomePage> {
               children: [
                 Text(
                   _lang == 'ne' ? 'प्रश्न सोध्नुहोस्' : 'Ask a question',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -523,10 +544,12 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                                        IconButton.filledTonal(
+                    IconButton.filledTonal(
                       onPressed: _askBusy ? null : _toggleListening,
                       icon: Icon(_listening ? Icons.stop : Icons.mic),
-                      tooltip: _lang == 'ne' ? 'बोलेर सोध्नुहोस्' : 'Ask by voice',
+                      tooltip: _lang == 'ne'
+                          ? 'बोलेर सोध्नुहोस्'
+                          : 'Ask by voice',
                     ),
                     const SizedBox(width: 8),
                     _askBusy
@@ -561,35 +584,34 @@ class _HomePageState extends State<HomePage> {
     required String label,
     required String value,
     required double valueSize,
-  }) =>
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-        decoration: BoxDecoration(
-          color: scheme.primary,
-          borderRadius: BorderRadius.circular(20),
+  }) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+    decoration: BoxDecoration(
+      color: scheme.primary,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Column(
+      children: [
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 16,
+            color: scheme.onPrimary.withValues(alpha: 0.85),
+          ),
         ),
-        child: Column(
-          children: [
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 16,
-                color: scheme.onPrimary.withValues(alpha: 0.85),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              value,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: valueSize,
-                fontWeight: FontWeight.w600,
-                color: scheme.onPrimary,
-              ),
-            ),
-          ],
+        const SizedBox(height: 10),
+        Text(
+          value,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: valueSize,
+            fontWeight: FontWeight.w600,
+            color: scheme.onPrimary,
+          ),
         ),
-      );
+      ],
+    ),
+  );
 }
