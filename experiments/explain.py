@@ -176,3 +176,32 @@ def answer_question(fields: dict, question: str, lang: str = "ne") -> str:
 
     return ("माफ गर्नुस्, यो प्रश्नको जवाफ दिन सकिएन।" if ne
             else "Sorry, I could not answer that question from the bill.")
+
+
+def explain_generic(fields: dict, lang: str = "ne") -> list[str]:
+    """What any bill says, from the facts found without a template.
+
+    Always ends by saying this is a partial reading, so nobody mistakes it
+    for the whole document.
+    """
+    ne = lang == "ne"
+    money = rupees if ne else (lambda a: f"Rs {round(a):,}")
+    amount = fields.get("payable_amount")
+    due = fields.get("due_date")
+
+    lines = []
+    if amount is not None:
+        lines.append(
+            f"यो बिलमा तिर्नुपर्ने रकम {money(amount)} हो।" if ne
+            else f"The amount to pay on this bill is {money(amount)}."
+        )
+    if due:
+        lines.append(
+            f"तिर्ने अन्तिम मिति {to_nepali_digits(due)} हो।" if ne
+            else f"Pay by {due}."
+        )
+    lines.append(
+        "यो बिल पूरा पढ्न सकिएन, अरू विवरण कागजमै हेर्नुहोस्।" if ne
+        else "Only part of this bill could be read; check the paper for other details."
+    )
+    return lines
