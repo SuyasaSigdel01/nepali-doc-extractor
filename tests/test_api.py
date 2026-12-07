@@ -86,3 +86,38 @@ def test_cors_only_allows_local_origins(origin, allowed):
         "Access-Control-Request-Headers": "content-type",
     })
     assert (res.headers.get("access-control-allow-origin") == origin) is allowed
+
+
+def fake_upload():
+    """A real (tiny) PNG, so the upload checks pass and OCR can be faked."""
+    import io
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (20, 20), "white").save(buf, format="PNG")
+    return {"file": ("bill.png", buf.getvalue(), "image/png")}
+
+
+def fake_ocr(monkeypatch, tmp_path, lines):
+    monkeypatch.setattr(main, "run_ocr", lambda image: tmp_path / "ocr.json")
+    monkeypatch.setattr(main, "lines_from_ocr_json", lambda path: lines)
+
+
+def test_extract_reads_any_bill(tmp_path, monkeypatch):
+    fake_ocr(monkeypatch, tmp_path, [
+        "Nepal Electricity Authority",
+        "Total Amount: Rs. 1,250.00",
+        "Due Date: 15 Jan 2027",
+    ])
+    res = client.post("/extract", files=fake_upload())
+    assert res.status_code == 200
+    body = res.json()
+    assert body["fields"]["payable_amount"] == 1250.0
+    assert body["fields"]["due_date"] == "15 Jan 2027"
+    assert body["explanations"]["ne"][0] == "यो बिलमा तिर्नुपर्ने रकम रु १,२५० हो।"
+
+
+def test_extract_refuses_documents_with_nothing_to_say(tmp_path, monkeypatch):
+    fake_ocr(monkeypatch, tmp_path, ["Happy Dashain to all our customers!"])
+    res = client.post("/extract", files=fake_upload())
+    assert res.status_code == 422
