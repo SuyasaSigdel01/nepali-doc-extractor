@@ -25,9 +25,9 @@ from ocr import run_ocr                                    # noqa: E402
 from classify import classify                              # noqa: E402
 from extract import extract_fields, lines_from_ocr_json    # noqa: E402
 from extract_notice import extract_notice                  # noqa: E402
-from explain import explain, explain_notice                # noqa: E402
+from explain import explain, explain_generic, explain_notice  # noqa: E402
+from key_facts import amount_to_pay, due_date              # noqa: E402from speak import speak                                    # noqa: E402
 from speak import speak                                    # noqa: E402
-
 app = FastAPI(title="Nepali Document Extractor")
 
 # Browsers only: lets the Flutter web dev build (which runs on a random
@@ -120,8 +120,16 @@ def process_document(tmp_path: Path) -> dict:
             fields = extract_notice(lines)
             explainer = explain_notice
         else:
-            raise HTTPException(422, "Document type not recognised")
-
+            # Any other bill: no template, so only the two facts that can be
+            # found reliably anywhere. Nothing found means nothing to say.
+            fields = {
+                "document_type": "bill",
+                "payable_amount": amount_to_pay(lines),
+                "due_date": due_date(lines),
+            }
+            if fields["payable_amount"] is None and fields["due_date"] is None:
+                raise HTTPException(422, "Document type not recognised")
+            explainer = explain_generic
         prune_old_audio()
         job = uuid.uuid4().hex
         result = {"fields": fields, "explanations": {}, "audio": {}}
