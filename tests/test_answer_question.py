@@ -47,3 +47,7 @@ def test_due_date_english():
 
 def test_due_date_missing_is_said_plainly():
     assert answer_question(BILL, "kahile samma tirnu?", "ne") == "तिर्ने अन्तिम मिति भेटिएन।"
+
+def test_due_date_answer_uses_nepali_month():
+    bill = {"payable_amount": 500.0, "due_date": "15 Jan 2027"}
+    assert answer_question(bill, "kahile samma?", "ne") == "तिर्ने अन्तिम मिति: १५ जनवरी २०२७"
