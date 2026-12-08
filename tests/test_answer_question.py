@@ -26,3 +26,24 @@ def test_payable_devanagari():
 def test_due_is_not_swallowed_by_kati():
     # Regression: "kati" used to match the payable branch before "baki".
     assert answer_question(BILL, "pahila ko baki kati cha?", "ne") == "बाँकी रकम: रु ५४३"
+
+
+ANY_BILL = {"document_type": "bill", "payable_amount": 1250.0, "due_date": "2083-09-30"}
+
+
+def test_due_date_devanagari():
+    assert answer_question(ANY_BILL, "कहिले सम्म तिर्नुपर्छ?", "ne") == "तिर्ने अन्तिम मिति: २०८३-०९-३०"
+
+
+def test_due_date_romanized():
+    # "tirnu" alone would mean "how much"; "kahile" makes it "by when".
+    assert answer_question(ANY_BILL, "kahile samma tirnu parcha?", "ne") == "तिर्ने अन्तिम मिति: २०८३-०९-३०"
+
+
+def test_due_date_english():
+    # "due" alone would mean "due amount"; "date" makes it "by when".
+    assert answer_question(ANY_BILL, "What is the due date?", "en") == "Pay by: 2083-09-30"
+
+
+def test_due_date_missing_is_said_plainly():
+    assert answer_question(BILL, "kahile samma tirnu?", "ne") == "तिर्ने अन्तिम मिति भेटिएन।"
