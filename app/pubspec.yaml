@@ -39,6 +39,7 @@ dependencies:
   audioplayers: ^6.7.1
   speech_to_text: ^7.5.0
 
+  material_ui: ^1.13.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
