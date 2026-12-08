@@ -26,10 +26,10 @@ from classify import classify                              # noqa: E402
 from extract import extract_fields, lines_from_ocr_json    # noqa: E402
 from extract_notice import extract_notice                  # noqa: E402
 from explain import explain, explain_generic, explain_notice  # noqa: E402
-from key_facts import amount_to_pay, due_date              # noqa: E402from speak import speak                                    # noqa: E402
+from key_facts import amount_to_pay, due_date              # noqa: E402
 from speak import speak                                    # noqa: E402
-app = FastAPI(title="Nepali Document Extractor")
 
+app = FastAPI(title="Nepali Document Extractor")
 # Browsers only: lets the Flutter web dev build (which runs on a random
 # localhost port) call the API, and stops other websites from doing so.
 # The Android app and curl don't use CORS at all, so this is not access
