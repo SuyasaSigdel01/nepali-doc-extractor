@@ -135,6 +135,7 @@ def answer_question(fields: dict, question: str, lang: str = "ne") -> str:
     name = fields.get("customer_name") or fields.get("name")
     meter = fields.get("meter_status", "")
     month = fields.get("reading_month")
+    due_date = fields.get("due_date")
     money = rupees if ne else (lambda a: f"Rs {round(a):,}")
     num = (lambda n: to_nepali_digits(str(n))) if ne else str
 
@@ -142,7 +143,13 @@ def answer_question(fields: dict, question: str, lang: str = "ne") -> str:
     # "kati"/"कति" appears in many questions, so topics that pair with it
     # (due, units, meter) are checked before payable. Name/month words often
     # appear inside payable questions ("yo mahina kati tirnu?"), so they go after.
-
+    # "By when?" goes first: these questions also contain "tir" or "due",
+    # which would otherwise be read as "how much".
+    if any(w in q for w in ["kahile", "miti", "date", "deadline", "last day",
+                            "कहिले", "मिति", "अन्तिम"]):
+        if due_date:
+            return f"{'तिर्ने अन्तिम मिति' if ne else 'Pay by'}: {num(due_date)}"
+        return "तिर्ने अन्तिम मिति भेटिएन।" if ne else "No due date found."
     if any(w in q for w in ["due", "baaki", "baki", "outstanding",
                             "बाँकी", "बाकी", "बक्यौता"]):
         if due is not None:
