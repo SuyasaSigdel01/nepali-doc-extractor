@@ -3,6 +3,7 @@ Turn extracted water bill fields into spoken-style Nepali sentences.
 Template-based: the bill structure is fixed, so no LLM needed.
 """
 
+import re
 import sys
 from pathlib import Path
 
@@ -148,7 +149,7 @@ def answer_question(fields: dict, question: str, lang: str = "ne") -> str:
     if any(w in q for w in ["kahile", "miti", "date", "deadline", "last day",
                             "कहिले", "मिति", "अन्तिम"]):
         if due_date:
-            return f"{'तिर्ने अन्तिम मिति' if ne else 'Pay by'}: {num(due_date)}"
+            return f"{'तिर्ने अन्तिम मिति' if ne else 'Pay by'}: {date_for_speech_ne(due_date) if ne else due_date}"
         return "तिर्ने अन्तिम मिति भेटिएन।" if ne else "No due date found."
     if any(w in q for w in ["due", "baaki", "baki", "outstanding",
                             "बाँकी", "बाकी", "बक्यौता"]):
@@ -204,7 +205,7 @@ def explain_generic(fields: dict, lang: str = "ne") -> list[str]:
         )
     if due:
         lines.append(
-            f"तिर्ने अन्तिम मिति {to_nepali_digits(due)} हो।" if ne
+            f"तिर्ने अन्तिम मिति {date_for_speech_ne(due)} हो।" if ne
             else f"Pay by {due}."
         )
     lines.append(
@@ -212,3 +213,21 @@ def explain_generic(fields: dict, lang: str = "ne") -> list[str]:
         else "Only part of this bill could be read; check the paper for other details."
     )
     return lines
+
+
+# English month names as Nepali speech says them. Keyed by the first three
+# letters, so "Jan", "Jan." and "January" all match.
+MONTHS_NE = {
+    "jan": "जनवरी", "feb": "फेब्रुअरी", "mar": "मार्च", "apr": "अप्रिल",
+    "may": "मे", "jun": "जुन", "jul": "जुलाई", "aug": "अगस्ट",
+    "sep": "सेप्टेम्बर", "oct": "अक्टोबर", "nov": "नोभेम्बर", "dec": "डिसेम्बर",
+}
+MONTH_WORD = re.compile(
+    r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?", re.IGNORECASE
+)
+
+
+def date_for_speech_ne(text: str) -> str:
+    """'15 Jan 2027' -> '१५ जनवरी २०२७', so Nepali speech has no English in it."""
+    named = MONTH_WORD.sub(lambda m: MONTHS_NE[m.group(1).lower()], text)
+    return to_nepali_digits(named)
