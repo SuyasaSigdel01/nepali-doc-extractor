@@ -2,23 +2,31 @@
 
 [![tests](https://github.com/SuyasaSigdel01/nepali-doc-extractor/actions/workflows/tests.yml/badge.svg)](https://github.com/SuyasaSigdel01/nepali-doc-extractor/actions/workflows/tests.yml)
 
-Photograph a Nepali utility bill and hear what it says — in Nepali or English.
+Photograph a bill and hear what it says — in Nepali or English.
 
 Most bills and official notices in Nepal are printed in English, or in a mix of
 English labels and Devanagari values. For someone who doesn't read English
-comfortably, a water bill is a page of numbers with no way in. This reads the
-bill aloud and says what each number means.
+comfortably — often an older parent or grandparent — a bill is a page of
+numbers with no way in. This reads the bill aloud in plain Nepali and says what
+matters: how much to pay, and by when.
 
 ## What it does
 
 1. You photograph a bill with the Android app (or upload one in the browser).
 2. OCR reads the text and reconstructs reading order from bounding boxes.
-3. Fields are matched against known label variants and normalised.
+3. Fields are matched against known label variants and normalised. Khanepani
+   water bills have a full field schema; for any other bill (electricity,
+   internet, school fees…) the amount to pay and the due date are found from
+   common labels such as `Total`, `Amount Due`, `Due Date`, `जम्मा` and
+   `अन्तिम मिति`.
 4. A plain-language explanation is generated in both Nepali and English.
+   Dates are spoken with Nepali month names (`15 Jan 2027` → `१५ जनवरी २०२७`),
+   so the Nepali audio contains no English.
 5. Both versions are spoken aloud as audio.
 6. You can then ask a follow-up question about the bill, by typing or by
    tapping the microphone, in Devanagari (`बाँकी कति छ?`), Romanized Nepali
-   (`kati tirnu parcha?`) or English, and get a short spoken answer.
+   (`kati tirnu parcha?`, `kahile samma tirnu?`) or English, and get a short
+   spoken answer.
 
 No LLM in the extraction path. That was deliberate: field extraction here is
 deterministic and auditable, and a model that hallucinates a plausible-looking
@@ -80,9 +88,12 @@ vision model for thermal receipts.
 
 - **Printed documents only.** Handwriting is flagged for manual review rather
   than guessed at.
-- **Khanepani water bills** are the only template with a field schema so far.
-  Institutional notices get a short spoken summary (issuer, date, subject).
-  Other document types return `422` rather than inventing output.
+- **Khanepani water bills** are the only template with a full field schema.
+- **Any other bill** gets the two facts that can be found reliably without a
+  template — the amount to pay and the due date — and the reading always ends
+  by telling the listener to check the paper for anything else. If neither is
+  found, the API returns `422` rather than inventing output.
+- **Institutional notices** get a short spoken summary (issuer, date, subject).
 - **No fraud detection, no medical documents.** Both were considered and
   dropped as unsafe to automate.
 
@@ -176,9 +187,12 @@ pip install -r requirements-dev.txt
 pytest -q
 ```
 
-The tests cover question answering (including a regression test for a bug
-where `kati` swallowed `baki` questions), `/ask` validation, the spoken-answer
-limit, `/audio` path safety and CORS. Speech is stubbed, so they run offline in
+The tests cover finding the amount and due date on any bill, the spoken
+explanations (including Nepali month names), question answering (with
+regression tests for bugs where `kati` swallowed `baki` questions and `tirnu`
+swallowed `kahile` questions), `/extract` on bills without a template, `/ask`
+validation, the spoken-answer limit, `/audio` path safety and CORS. The
+Flutter app has its own format, analyze and test checks. Speech is stubbed, so they run offline in
 under a second.
 
 GitHub Actions runs them on every push. CI skips `easyocr` (it pulls in about
@@ -200,6 +214,7 @@ experiments/
   preprocess.py        Greyscale / upscale / CLAHE experiment
   extract.py           Label matching and field extraction
   extract_notice.py    Issuer, date and subject from notices
+  key_facts.py         Amount to pay and due date from any bill
   normalize.py         Digits, amounts, BS dates, OCR confusions
   explain.py           Bilingual explanations and question answering
   speak.py             Text to speech
@@ -216,6 +231,8 @@ customer's name, address and phone number.
 
 ## Next
 
+- Translate English documents into Nepali and add a plain-language summary,
+  with every amount and date in the summary checked against the OCR text
 - Label more of the seventeen collected documents so the eval set means something
 - Vision-model path for thermal receipts
 - Field schemas for electricity bills and more notice types
