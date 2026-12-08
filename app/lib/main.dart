@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:image_picker/image_picker.dart';
@@ -152,8 +152,8 @@ class _HomePageState extends State<HomePage> {
       } else if (res.statusCode == 422) {
         setState(
           () => _error = _lang == 'ne'
-              ? 'यो कागजात चिन्न सकिएन। अहिले खानेपानीको बिल मात्र पढ्न मिल्छ।'
-              : "Couldn't read this document. Only water bills are supported so far.",
+              ? 'यो कागजमा तिर्नुपर्ने रकम वा मिति भेटिएन। उज्यालोमा, नजिकबाट फेरि फोटो खिच्नुहोस्।'
+              : "Couldn't find an amount or due date. Try a closer photo in good light.",
         );
       } else {
         setState(() => _error = 'Server error ${res.statusCode}');
