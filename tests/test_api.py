@@ -21,7 +21,13 @@ def fake_speech(tmp_path, monkeypatch):
 
     monkeypatch.setattr(main, "speak", fake_speak)
     monkeypatch.setattr(main, "AUDIO_DIR", tmp_path)
+    monkeypatch.setattr(main, "summarise", no_ai)
     return calls
+
+
+def no_ai(lines):
+    """Tests never call the real Gemini. Tests that want an AI summary say so."""
+    raise main.SummaryUnavailable("AI is off in tests")
 
 
 def test_ask_answers_and_speaks(fake_speech):
@@ -121,3 +127,57 @@ def test_extract_refuses_documents_with_nothing_to_say(tmp_path, monkeypatch):
     fake_ocr(monkeypatch, tmp_path, ["Happy Dashain to all our customers!"])
     res = client.post("/extract", files=fake_upload())
     assert res.status_code == 422
+
+
+ELECTRICITY = ["Nepal Electricity Authority", "Total Amount: Rs. 1,250.00", "Due Date: 15 Jan 2027"]
+
+AI_SUMMARY = {
+    "ne": ["तपाईंले 15 Jan 2027 सम्ममा Rs. 1,250.00 तिर्नुपर्छ।"],
+    "en": ["Pay Rs. 1,250.00 by 15 Jan 2027."],
+    "translation_ne": "जम्मा रकम: Rs. 1,250.00",
+}
+
+
+def test_extract_uses_the_ai_summary_when_it_passes(tmp_path, monkeypatch):
+    fake_ocr(monkeypatch, tmp_path, ELECTRICITY)
+    monkeypatch.setattr(main, "summarise", lambda lines: AI_SUMMARY)
+    body = client.post("/extract", files=fake_upload()).json()
+    assert body["summary_source"] == "ai"
+    assert body["explanations"]["ne"] == ["तपाईंले १५ जनवरी २०२७ सम्ममा रु १,२५० तिर्नुपर्छ।"]
+    assert body["explanations"]["en"] == AI_SUMMARY["en"]
+    assert body["translation_ne"] == "जम्मा रकम: रु १,२५०"
+    assert body["fields"]["payable_amount"] == 1250.0      # /ask still works
+
+
+def test_extract_falls_back_to_rules_without_ai(tmp_path, monkeypatch):
+    fake_ocr(monkeypatch, tmp_path, ELECTRICITY)
+    body = client.post("/extract", files=fake_upload()).json()
+    assert body["summary_source"] == "rules"
+    assert body["translation_ne"] is None
+
+
+def test_ai_reads_documents_the_rules_cannot(tmp_path, monkeypatch):
+    letter = ["Dear customer,", "Our office will be closed on Friday for a holiday."]
+    fake_ocr(monkeypatch, tmp_path, letter)
+    summary = {"ne": ["शुक्रबार कार्यालय बन्द हुनेछ।"], "en": ["The office is closed on Friday."],
+               "translation_ne": "प्रिय ग्राहक, बिदाको कारण शुक्रबार कार्यालय बन्द हुनेछ।"}
+    monkeypatch.setattr(main, "summarise", lambda lines: summary)
+    res = client.post("/extract", files=fake_upload())
+    assert res.status_code == 200
+    assert res.json()["explanations"]["ne"] == summary["ne"]
+
+
+def test_water_bills_never_go_to_the_ai(tmp_path, monkeypatch):
+    fake_ocr(monkeypatch, tmp_path, ["Khanepani bill"])
+    monkeypatch.setattr(main, "classify", lambda lines: "water_bill")
+    monkeypatch.setattr(main, "extract_fields", lambda lines: {
+        "document_type": "water_bill", "payable_amount": 1103.2, "reading_month": "श्रावण",
+        "bill_amount": 560.0,
+    })
+
+    def must_not_be_called(lines):
+        raise AssertionError("a water bill was sent to the AI")
+
+    monkeypatch.setattr(main, "summarise", must_not_be_called)
+    body = client.post("/extract", files=fake_upload()).json()
+    assert body["summary_source"] == "rules"
