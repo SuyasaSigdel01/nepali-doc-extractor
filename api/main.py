@@ -3,6 +3,7 @@ HTTP API for the Nepali document extractor.
 Mobile client posts an image, gets back fields, explanations and audio.
 """
 
+import logging
 import sys
 import tempfile
 import time
@@ -25,11 +26,13 @@ from ocr import run_ocr                                    # noqa: E402
 from classify import classify                              # noqa: E402
 from extract import extract_fields, lines_from_ocr_json    # noqa: E402
 from extract_notice import extract_notice                  # noqa: E402
-from explain import explain, explain_generic, explain_notice  # noqa: E402
+from explain import explain, explain_generic, explain_notice, for_speech_ne  # noqa: E402
 from key_facts import amount_to_pay, due_date              # noqa: E402
 from speak import speak                                    # noqa: E402
+from summarise import SummaryUnavailable, summarise        # noqa: E402
 
 app = FastAPI(title="Nepali Document Extractor")
+log = logging.getLogger(__name__)
 # Browsers only: lets the Flutter web dev build (which runs on a random
 # localhost port) call the API, and stops other websites from doing so.
 # The Android app and curl don't use CORS at all, so this is not access
@@ -113,31 +116,55 @@ def process_document(tmp_path: Path) -> dict:
 
         if kind == "water_bill":
             fields = extract_fields(lines)
-            explainer = explain
             if len(fields) <= 1:
                 raise HTTPException(422, "No recognisable fields found")
+            explainer = explain
         elif kind == "notice":
             fields = extract_notice(lines)
             explainer = explain_notice
         else:
-            # Any other bill: no template, so only the two facts that can be
-            # found reliably anywhere. Nothing found means nothing to say.
+            # Any other document: no template, so only the two facts that can
+            # be found reliably anywhere.
             fields = {
                 "document_type": "bill",
                 "payable_amount": amount_to_pay(lines),
                 "due_date": due_date(lines),
             }
-            if fields["payable_amount"] is None and fields["due_date"] is None:
+            found_something = fields["payable_amount"] is not None or fields["due_date"] is not None
+            explainer = explain_generic if found_something else None
+
+        # Water bills have an exact template, so they never go to the AI.
+        # Everything else gets an AI summary when one is available and passes
+        # the number check; otherwise the rules above speak instead.
+        explanations, translation_ne, source = None, None, "rules"
+        if kind != "water_bill":
+            try:
+                summary = summarise(lines)
+                explanations = {
+                    "ne": [for_speech_ne(sentence) for sentence in summary["ne"]],
+                    "en": summary["en"],
+                }
+                translation_ne = for_speech_ne(summary["translation_ne"])
+                source = "ai"
+            except SummaryUnavailable as reason:
+                log.warning("AI summary unavailable: %s", reason)
+
+        if explanations is None:
+            if explainer is None:
                 raise HTTPException(422, "Document type not recognised")
-            explainer = explain_generic
+            explanations = {lang: explainer(fields, lang) for lang in ("ne", "en")}
+
         prune_old_audio()
         job = uuid.uuid4().hex
-        result = {"fields": fields, "explanations": {}, "audio": {}}
-
+        result = {
+            "fields": fields,
+            "explanations": explanations,
+            "translation_ne": translation_ne,
+            "summary_source": source,
+            "audio": {},
+        }
         for lang in ("ne", "en"):
-            spoken = explainer(fields, lang)
-            result["explanations"][lang] = spoken
-            speak(spoken, AUDIO_DIR / f"{job}_{lang}.mp3", lang)
+            speak(explanations[lang], AUDIO_DIR / f"{job}_{lang}.mp3", lang)
             result["audio"][lang] = f"/audio/{job}_{lang}.mp3"
 
         return result
