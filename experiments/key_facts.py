@@ -75,3 +75,27 @@ def due_date(lines: list[str]) -> str | None:
             if match:
                 return match.group()
     return None
+
+
+
+def _numbers(text: str) -> list[tuple[str, float]]:
+    """Every number in text, as written and as a value."""
+    found = []
+    for match in NUMBER.finditer(text):
+        token = match.group().rstrip(",")
+        value = parse_amount(token)
+        if value is not None:
+            found.append((token, value))
+    return found
+
+
+def unsupported_numbers(text: str, source_lines: list[str]) -> list[str]:
+    """Numbers in text (say, an AI summary) that the document doesn't contain.
+
+    A number counts as supported if it matches one in the document exactly, or
+    matches one rounded to whole rupees ("1,103.20" on the bill, "१,१०३" in a
+    summary). Anything else may have been invented, so it is returned.
+    """
+    source = {value for _, value in _numbers(" ".join(source_lines))}
+    allowed = source | {float(round(value)) for value in source}
+    return [token for token, value in _numbers(text) if value not in allowed]
