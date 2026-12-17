@@ -222,12 +222,38 @@ MONTHS_NE = {
     "may": "मे", "jun": "जुन", "jul": "जुलाई", "aug": "अगस्ट",
     "sep": "सेप्टेम्बर", "oct": "अक्टोबर", "nov": "नोभेम्बर", "dec": "डिसेम्बर",
 }
+# Only real month names and their usual short forms, so words that merely
+# start the same way ("Market", "Decision") are left alone.
 MONTH_WORD = re.compile(
-    r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?", re.IGNORECASE
+    r"\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?"
+    r"|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?",
+    re.IGNORECASE,
 )
 
 
 def date_for_speech_ne(text: str) -> str:
     """'15 Jan 2027' -> '१५ जनवरी २०२७', so Nepali speech has no English in it."""
-    named = MONTH_WORD.sub(lambda m: MONTHS_NE[m.group(1).lower()], text)
+    named = MONTH_WORD.sub(lambda m: MONTHS_NE[m.group(1)[:3].lower()], text)
     return to_nepali_digits(named)
+
+
+# "Rs", "Rs." or "NPR" before an amount, but not inside an English word.
+CURRENCY = re.compile(r"(?<![A-Za-z])(?:Rs\.?|NPR)\s*", re.IGNORECASE)
+# "1,250.00" -> "1,250": zero paisa only make speech longer.
+ZERO_PAISA = re.compile(r"(\d)\.0+(?!\d)")
+
+
+def for_speech_ne(text: str) -> str:
+    """Make a Nepali sentence fully speakable: रु for Rs, no ".00",
+    Nepali month names and digits. For sentences an AI wrote with the
+    document's numbers left as printed."""
+    text = CURRENCY.sub("रु ", text)
+    text = ZERO_PAISA.sub(r"\1", text)
+    return date_for_speech_ne(text)
+CURRENCY = re.compile(r"(?<![A-Za-z])(?:Rs\.?|NPR)\s*", re.IGNORECASE)
+ZERO_PAISA = re.compile(r"(\d)\.0+(?!\d)")
+
+def for_speech_ne(text: str) -> str:
+    text = CURRENCY.sub("रु ", text)      # Rs. / NPR → रु
+    text = ZERO_PAISA.sub(r"\1", text)    # 1,250.00 → 1,250
+    return date_for_speech_ne(text)       # Jan → जनवरी, 15 → १५
